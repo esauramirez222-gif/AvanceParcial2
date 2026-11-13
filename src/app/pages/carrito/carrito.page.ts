@@ -57,10 +57,11 @@ export class CarritoPage {
     if (!usuario) return;
 
     // El pago se simula: se registra el pedido con estado "pendiente"
-    this.pedidosService.crearPedido(usuario._id, this.detalle, this.subtotal, this.costoEnvio);
-    this.carritoService.vaciar();
     this.confirmandoCompra = false;
-    this.notificacion.mostrar('¡Compra realizada! Tu pedido quedó registrado como pendiente.');
-    this.router.navigate(['/mis-pedidos']);
+    this.pedidosService.crearPedido(usuario._id, this.detalle, () => {
+      this.carritoService.vaciar();
+      this.notificacion.mostrar('¡Compra realizada! Tu pedido quedó registrado como pendiente.');
+      this.router.navigate(['/mis-pedidos']);
+    });
   }
 }

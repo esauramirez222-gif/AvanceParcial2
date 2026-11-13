@@ -89,23 +89,23 @@ export class MiCuentaPage {
     }
 
     const valores = this.form.value;
-    if (this.authService.existeCorreo(valores.correo, this.usuario?._id)) {
-      this.correoRepetido = true;
-      return;
-    }
-
-    this.authService.actualizarCuenta({
-      nombre: valores.nombre.trim(),
-      apellidos: valores.apellidos.trim(),
-      correo: valores.correo.trim().toLowerCase(),
-      direccion: valores.direccion,
-      // Solo se cambia la contraseña si se escribió una nueva
-      ...(valores.seguridad.nuevaContrasena ? { contrasena: valores.seguridad.nuevaContrasena } : {}),
-    });
-
-    this.form.get('seguridad')!.reset({ nuevaContrasena: '', confirmacion: '' });
-    this.formSubmitted = false;
-    this.form.markAsUntouched();
-    this.notificacion.mostrar('Tus datos se guardaron correctamente.');
+    this.authService.actualizarCuenta(
+      {
+        nombre: valores.nombre.trim(),
+        apellidos: valores.apellidos.trim(),
+        correo: valores.correo.trim().toLowerCase(),
+        direccion: valores.direccion,
+        // Solo se cambia la contraseña si se escribió una nueva
+        ...(valores.seguridad.nuevaContrasena ? { contrasena: valores.seguridad.nuevaContrasena } : {}),
+      },
+      () => {
+        this.form.get('seguridad')!.reset({ nuevaContrasena: '', confirmacion: '' });
+        this.formSubmitted = false;
+        this.form.markAsUntouched();
+        this.notificacion.mostrar('Tus datos se guardaron correctamente.');
+      },
+      // La API responde 409 si el correo ya lo usa otra cuenta
+      () => (this.correoRepetido = true)
+    );
   }
 }

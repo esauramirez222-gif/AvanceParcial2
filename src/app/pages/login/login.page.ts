@@ -14,6 +14,7 @@ import { NotificacionService } from '../../services/notificacion.service';
 export class LoginPage {
   public credencialesInvalidas: boolean = false;
   public mostrarContrasena: boolean = false;
+  public enviando: boolean = false;
 
   constructor(
     private authService: AuthService,
@@ -28,24 +29,28 @@ export class LoginPage {
 
   iniciarSesion(form: NgForm): void {
     this.credencialesInvalidas = false;
-    if (form.invalid) return;
+    if (form.invalid || this.enviando) return;
 
-    const exito = this.authService.iniciarSesion(form.value.correo, form.value.contrasena);
-    if (!exito) {
-      this.credencialesInvalidas = true;
-      return;
-    }
+    this.enviando = true;
+    // La respuesta de la API llega después (es asíncrona), por eso se pasa una función que se ejecuta al terminar
+    this.authService.iniciarSesion(form.value.correo, form.value.contrasena, (exito) => {
+      this.enviando = false;
+      if (!exito) {
+        this.credencialesInvalidas = true;
+        return;
+      }
 
-    this.notificacion.mostrar(`¡Hola, ${this.authService.usuarioActual?.nombre}!`);
+      this.notificacion.mostrar(`¡Hola, ${this.authService.usuarioActual?.nombre}!`);
 
-    // Administrador -> panel; cliente -> donde se había quedado o al catálogo
-    if (this.authService.esAdmin) {
-      this.router.navigate(['/admin']);
-    } else {
-      const destino = this.authService.rutaPendiente ?? '/catalogo';
-      this.authService.rutaPendiente = null;
-      this.router.navigateByUrl(destino);
-    }
+      // Administrador -> panel; cliente -> donde se había quedado o al catálogo
+      if (this.authService.esAdmin) {
+        this.router.navigate(['/admin']);
+      } else {
+        const destino = this.authService.rutaPendiente ?? '/catalogo';
+        this.authService.rutaPendiente = null;
+        this.router.navigateByUrl(destino);
+      }
+    });
   }
 
   // Atajo para la demostración: llena el formulario con una cuenta de prueba

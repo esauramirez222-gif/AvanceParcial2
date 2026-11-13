@@ -1,19 +1,32 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Categoria } from '../interfaces/categoria.interface';
-import { generarId } from '../utils/generar-id';
+import { RespuestaApi } from '../interfaces/respuesta-api.interface';
+import { API_URL, mensajeDeError } from '../utils/api';
+import { NotificacionService } from './notificacion.service';
 
 @Injectable({ providedIn: 'root' })
 export class CategoriasService {
-  private _categorias = signal<Categoria[]>([
-    { _id: 'cat-audio', nombre: 'Audio', descripcion: 'Audífonos, bocinas y todo para escuchar música.' },
-    { _id: 'cat-cables', nombre: 'Cables', descripcion: 'Cables USB-C, Lightning y de datos.' },
-    { _id: 'cat-cargadores', nombre: 'Cargadores', descripcion: 'Cargadores de pared y baterías portátiles.' },
-    { _id: 'cat-computo', nombre: 'Cómputo', descripcion: 'Mouses, teclados y periféricos para tu equipo.' },
-    { _id: 'cat-accesorios', nombre: 'Accesorios', descripcion: 'Fundas, correas, memorias y más.' },
-  ]);
+  private http = inject(HttpClient);
+  private notificacion = inject(NotificacionService);
+  private apiUrl = `${API_URL}/categorias`;
+
+  private _categorias = signal<Categoria[]>([]);
+
+  constructor() {
+    this.cargar();
+  }
 
   public get categorias(): Categoria[] {
     return this._categorias();
+  }
+
+  // GET /api/categorias
+  cargar(): void {
+    this.http.get<Categoria[]>(this.apiUrl).subscribe({
+      next: (response) => this._categorias.set(response),
+      error: (error: HttpErrorResponse) => this.notificacion.mostrar(mensajeDeError(error), 'error')
+    });
   }
 
   obtenerPorId(id: string): Categoria | undefined {
@@ -24,15 +37,36 @@ export class CategoriasService {
     return this.obtenerPorId(id)?.nombre ?? 'Sin categoría';
   }
 
-  agregar(datos: Omit<Categoria, '_id'>): void {
-    this._categorias.update(lista => [...lista, { _id: generarId(), ...datos }]);
+  // POST /api/categorias
+  agregar(datos: Omit<Categoria, '_id'>, exito: () => void): void {
+    this.http.post<RespuestaApi<Categoria>>(this.apiUrl, datos).subscribe({
+      next: (response) => {
+        this._categorias.update(lista => [...lista, response.data]);
+        exito();
+      },
+      error: (error: HttpErrorResponse) => this.notificacion.mostrar(mensajeDeError(error), 'error')
+    });
   }
 
-  actualizar(id: string, datos: Omit<Categoria, '_id'>): void {
-    this._categorias.update(lista => lista.map(c => (c._id === id ? { _id: id, ...datos } : c)));
+  // PUT /api/categorias/:id
+  actualizar(id: string, datos: Omit<Categoria, '_id'>, exito: () => void): void {
+    this.http.put<RespuestaApi<Categoria>>(`${this.apiUrl}/${id}`, datos).subscribe({
+      next: (response) => {
+        this._categorias.update(lista => lista.map(c => (c._id === id ? response.data : c)));
+        exito();
+      },
+      error: (error: HttpErrorResponse) => this.notificacion.mostrar(mensajeDeError(error), 'error')
+    });
   }
 
-  eliminar(id: string): void {
-    this._categorias.update(lista => lista.filter(c => c._id !== id));
+  // DELETE /api/categorias/:id (la API no deja borrar una categoría con productos)
+  eliminar(id: string, exito: () => void): void {
+    this.http.delete(`${this.apiUrl}/${id}`).subscribe({
+      next: () => {
+        this._categorias.update(lista => lista.filter(c => c._id !== id));
+        exito();
+      },
+      error: (error: HttpErrorResponse) => this.notificacion.mostrar(mensajeDeError(error), 'error')
+    });
   }
 }

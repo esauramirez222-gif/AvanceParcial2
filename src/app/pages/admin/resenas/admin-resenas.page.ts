@@ -50,8 +50,10 @@ export class AdminResenasPage {
 
   confirmarEliminar(): void {
     if (!this.resenaPorEliminar) return;
-    this.resenasService.eliminar(this.resenaPorEliminar._id);
-    this.notificacion.mostrar('La reseña fue eliminada por moderación.', 'info');
+    const id = this.resenaPorEliminar._id;
     this.resenaPorEliminar = null;
+    this.resenasService.eliminar(id, () => {
+      this.notificacion.mostrar('La reseña fue eliminada por moderación.', 'info');
+    });
   }
 }

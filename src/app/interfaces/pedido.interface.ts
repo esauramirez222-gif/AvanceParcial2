@@ -15,4 +15,5 @@ export interface Pedido {
   total: number;
   estado: EstadoPedido;
   fecha: Date;
+  nombreUsuario?: string; // lo agrega la API para mostrar el nombre del cliente
 }

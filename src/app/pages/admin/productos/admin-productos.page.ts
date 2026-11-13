@@ -116,13 +116,16 @@ export class AdminProductosPage {
     };
 
     if (this.idEditando) {
-      this.productosService.actualizar(this.idEditando, datos);
-      this.notificacion.mostrar(`"${datos.nombre}" se actualizó.`);
+      this.productosService.actualizar(this.idEditando, datos, () => {
+        this.notificacion.mostrar(`"${datos.nombre}" se actualizó.`);
+        this.cancelar();
+      });
     } else {
-      this.productosService.agregar(datos);
-      this.notificacion.mostrar(`"${datos.nombre}" se añadió al catálogo.`);
+      this.productosService.agregar(datos, () => {
+        this.notificacion.mostrar(`"${datos.nombre}" se añadió al catálogo.`);
+        this.cancelar();
+      });
     }
-    this.cancelar();
   }
 
   pedirEliminar(producto: Producto): void {
@@ -132,10 +135,11 @@ export class AdminProductosPage {
   confirmarEliminar(): void {
     if (!this.productoPorEliminar) return;
     const { _id, nombre } = this.productoPorEliminar;
-    this.productosService.eliminar(_id);
-    this.resenasService.eliminarDeProducto(_id);
-    if (this.idEditando === _id) this.cancelar();
-    this.notificacion.mostrar(`"${nombre}" se eliminó del catálogo.`, 'info');
     this.productoPorEliminar = null;
+    this.productosService.eliminar(_id, () => {
+      this.resenasService.eliminarDeProducto(_id);
+      if (this.idEditando === _id) this.cancelar();
+      this.notificacion.mostrar(`"${nombre}" se eliminó del catálogo.`, 'info');
+    });
   }
 }

@@ -44,6 +44,11 @@ export class MisPedidosPage {
     return !!this.resenasService.resenaDeUsuario(productoId, this.usuarioId);
   }
 
+  // El _id de MongoDB es muy largo; se muestran sus últimos 6 caracteres como folio
+  folio(id: string): string {
+    return id.slice(-6).toUpperCase();
+  }
+
   totalPiezas(pedido: Pedido): number {
     return pedido.productos.reduce((suma, p) => suma + p.cantidad, 0);
   }

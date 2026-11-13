@@ -9,7 +9,7 @@
   @for (pedido of pedidos; track pedido._id) {
     <article class="card ts-card mb-3">
       <div class="card-header ts-order-header">
-        <div><span class="ts-label">Pedido</span><strong>#{{ pedido._id }}</strong></div>
+        <div><span class="ts-label">Pedido</span><strong>#{{ folio(pedido._id) }}</strong></div>
         <div><span class="ts-label">Fecha</span>{{ pedido.fecha | date: 'd MMM y, HH:mm' }}</div>
         <div><span class="ts-label">Total</span>{{ pedido.total | currency: 'MXN' : 'symbol-narrow' }}</div>
         <div class="ms-md-auto">

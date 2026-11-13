@@ -1,6 +1,7 @@
 import { ApplicationConfig, LOCALE_ID, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withInMemoryScrolling, withViewTransitions } from '@angular/router';
 import { registerLocaleData } from '@angular/common';
+import { provideHttpClient } from '@angular/common/http';
 import localeEsMx from '@angular/common/locales/es-MX';
 
 import { routes } from './app.routes';
@@ -27,6 +28,8 @@ export const appConfig: ApplicationConfig = {
         },
       }),
     ),
+    // HttpClient para que los servicios consuman la API (carpeta backend/)
+    provideHttpClient(),
     { provide: LOCALE_ID, useValue: 'es-MX' },
   ],
 };

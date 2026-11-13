@@ -53,15 +53,16 @@ export class AdminCategoriasPage {
     if (this.nombreRepetido) return;
 
     const datos = { nombre, descripcion: this.descripcion.trim() };
+    const alTerminar = (mensaje: string) => () => {
+      this.notificacion.mostrar(mensaje);
+      form.resetForm();
+      this.idEditando = null;
+    };
     if (this.idEditando) {
-      this.categoriasService.actualizar(this.idEditando, datos);
-      this.notificacion.mostrar(`La categoría "${nombre}" se actualizó.`);
+      this.categoriasService.actualizar(this.idEditando, datos, alTerminar(`La categoría "${nombre}" se actualizó.`));
     } else {
-      this.categoriasService.agregar(datos);
-      this.notificacion.mostrar(`La categoría "${nombre}" se añadió.`);
+      this.categoriasService.agregar(datos, alTerminar(`La categoría "${nombre}" se añadió.`));
     }
-    form.resetForm();
-    this.idEditando = null;
   }
 
   editar(categoria: Categoria): void {
@@ -88,8 +89,10 @@ export class AdminCategoriasPage {
 
   confirmarEliminar(): void {
     if (!this.categoriaPorEliminar) return;
-    this.categoriasService.eliminar(this.categoriaPorEliminar._id);
-    this.notificacion.mostrar(`La categoría "${this.categoriaPorEliminar.nombre}" se eliminó.`, 'info');
+    const { _id, nombre } = this.categoriaPorEliminar;
     this.categoriaPorEliminar = null;
+    this.categoriasService.eliminar(_id, () => {
+      this.notificacion.mostrar(`La categoría "${nombre}" se eliminó.`, 'info');
+    });
   }
 }

@@ -59,6 +59,11 @@ export class ProductoDetallePage {
     return this.productosService.obtenerPorId(this.productoId);
   }
 
+  // Mientras llega el catálogo de la API no se muestra "producto no encontrado"
+  public get cargando(): boolean {
+    return !this.productosService.cargado;
+  }
+
   public get nombreCategoria(): string {
     return this.producto ? this.categoriasService.nombreDe(this.producto.categoria) : '';
   }
@@ -144,15 +149,16 @@ export class ProductoDetallePage {
     this.errorCalificacion = this.calificacion === 0;
     if (form.invalid || this.errorCalificacion) return;
 
+    const alTerminar = (mensaje: string) => () => {
+      this.notificacion.mostrar(mensaje);
+      form.resetForm();
+      this.cancelarEdicion();
+    };
     if (this.editandoResena && this.miResena) {
-      this.resenasService.editar(this.miResena._id, this.calificacion, this.comentario);
-      this.notificacion.mostrar('Tu reseña se actualizó.');
+      this.resenasService.editar(this.miResena._id, this.calificacion, this.comentario, alTerminar('Tu reseña se actualizó.'));
     } else {
-      this.resenasService.agregar(this.productoId, this.usuarioId, this.calificacion, this.comentario);
-      this.notificacion.mostrar('¡Gracias! Tu reseña se publicó.');
+      this.resenasService.agregar(this.productoId, this.usuarioId, this.calificacion, this.comentario, alTerminar('¡Gracias! Tu reseña se publicó.'));
     }
-    form.resetForm();
-    this.cancelarEdicion();
   }
 
   editarMiResena(): void {
@@ -175,10 +181,12 @@ export class ProductoDetallePage {
 
   confirmarEliminar(): void {
     if (!this.resenaPorEliminar) return;
-    this.resenasService.eliminar(this.resenaPorEliminar._id);
-    this.notificacion.mostrar('La reseña se eliminó.', 'info');
+    const id = this.resenaPorEliminar._id;
     this.resenaPorEliminar = null;
-    this.cancelarEdicion();
+    this.resenasService.eliminar(id, () => {
+      this.notificacion.mostrar('La reseña se eliminó.', 'info');
+      this.cancelarEdicion();
+    });
   }
 
   // Para los productos relacionados

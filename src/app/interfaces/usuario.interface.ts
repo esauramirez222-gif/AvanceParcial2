@@ -16,8 +16,8 @@ export interface Usuario {
   nombre: string;
   apellidos: string;
   correo: string;
-  // En el backend se guardará como hash; aquí es texto plano porque los datos son de prueba.
-  contrasena: string;
+  // La API nunca regresa la contraseña; solo se manda al registrarse o al cambiarla
+  contrasena?: string;
   rol: Rol;
   direccion: Direccion;
   fechaRegistro: Date;

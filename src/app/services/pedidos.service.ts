@@ -1,45 +1,52 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DetalleCarrito } from '../interfaces/carrito.interface';
 import { EstadoPedido, Pedido } from '../interfaces/pedido.interface';
+import { RespuestaApi } from '../interfaces/respuesta-api.interface';
+import { API_URL, mensajeDeError } from '../utils/api';
+import { AuthService } from './auth.service';
+import { NotificacionService } from './notificacion.service';
 import { ProductosService } from './productos.service';
+
+// En JSON las fechas llegan como texto; se convierten a Date para poder ordenarlas y usar el pipe date
+const conFecha = (pedido: Pedido): Pedido => ({ ...pedido, fecha: new Date(pedido.fecha) });
 
 @Injectable({ providedIn: 'root' })
 export class PedidosService {
+  private http = inject(HttpClient);
+  private authService = inject(AuthService);
+  private productosService = inject(ProductosService);
+  private notificacion = inject(NotificacionService);
+  private apiUrl = `${API_URL}/pedidos`;
+
   public readonly estados: EstadoPedido[] = ['pendiente', 'enviado', 'entregado'];
 
-  private _pedidos = signal<Pedido[]>([
-    {
-      _id: 'ped-1001', usuario: 'u-luis', estado: 'entregado', fecha: new Date('2026-09-05T11:20:00'),
-      productos: [
-        { producto: 'p01', cantidad: 1, subtotal: 1299 },
-        { producto: 'p03', cantidad: 1, subtotal: 899 },
-      ],
-      subtotal: 2198, costoEnvio: 0, total: 2198,
-    },
-    {
-      _id: 'ped-1002', usuario: 'u-ana', estado: 'entregado', fecha: new Date('2026-09-12T17:45:00'),
-      productos: [
-        { producto: 'p01', cantidad: 1, subtotal: 1299 },
-        { producto: 'p08', cantidad: 1, subtotal: 459 },
-      ],
-      subtotal: 1758, costoEnvio: 0, total: 1758,
-    },
-    {
-      _id: 'ped-1003', usuario: 'u-luis', estado: 'enviado', fecha: new Date('2026-10-01T09:10:00'),
-      productos: [{ producto: 'p09', cantidad: 1, subtotal: 1499 }],
-      subtotal: 1499, costoEnvio: 0, total: 1499,
-    },
-    {
-      _id: 'ped-1004', usuario: 'u-ana', estado: 'pendiente', fecha: new Date('2026-10-15T20:05:00'),
-      productos: [
-        { producto: 'p04', cantidad: 2, subtotal: 398 },
-        { producto: 'p11', cantidad: 1, subtotal: 179 },
-      ],
-      subtotal: 577, costoEnvio: 99, total: 676,
-    },
-  ]);
+  private _pedidos = signal<Pedido[]>([]);
 
-  constructor(private productosService: ProductosService) {}
+  constructor() {
+    // effect() se vuelve a ejecutar cada vez que cambia el usuario de la sesión:
+    // el administrador ve todos los pedidos, el cliente solo los suyos y sin sesión no hay pedidos.
+    effect(() => {
+      const usuario = this.authService.usuario();
+      if (!usuario) {
+        this._pedidos.set([]);
+      } else {
+        this.cargar(usuario.rol === 'administrador' ? undefined : usuario._id);
+      }
+    });
+  }
+
+  // GET /api/pedidos  o  GET /api/pedidos?usuario=<_id>
+  private cargar(usuarioId?: string): void {
+    const url = usuarioId ? `${this.apiUrl}?usuario=${usuarioId}` : this.apiUrl;
+    this.http.get<Pedido[]>(url).subscribe({
+      next: (response) => {
+        this._pedidos.set(response.map(conFecha));
+        this.authService.registrarNombres(response);
+      },
+      error: (error: HttpErrorResponse) => this.notificacion.mostrar(mensajeDeError(error), 'error')
+    });
+  }
 
   // Del más reciente al más antiguo
   public get pedidos(): Pedido[] {
@@ -56,24 +63,35 @@ export class PedidosService {
     );
   }
 
-  // El pago se simula: el pedido se registra directamente con estado "pendiente".
-  crearPedido(usuarioId: string, detalle: DetalleCarrito[], subtotal: number, costoEnvio: number): Pedido {
-    const pedido: Pedido = {
-      _id: 'ped-' + (1001 + this._pedidos().length), // folio consecutivo
+  // POST /api/pedidos. El pago se simula: la API registra el pedido con estado "pendiente",
+  // calcula los totales con los precios de la base de datos y descuenta el stock.
+  crearPedido(usuarioId: string, detalle: DetalleCarrito[], exito: () => void): void {
+    const body = {
       usuario: usuarioId,
-      productos: detalle.map(d => ({ producto: d.producto._id, cantidad: d.cantidad, subtotal: d.subtotal })),
-      subtotal,
-      costoEnvio,
-      total: subtotal + costoEnvio,
-      estado: 'pendiente',
-      fecha: new Date(),
+      productos: detalle.map(d => ({ producto: d.producto._id, cantidad: d.cantidad })),
     };
-    detalle.forEach(d => this.productosService.descontarStock(d.producto._id, d.cantidad));
-    this._pedidos.update(lista => [...lista, pedido]);
-    return pedido;
+
+    this.http.post<RespuestaApi<Pedido>>(this.apiUrl, body).subscribe({
+      next: (response) => {
+        this._pedidos.update(lista => [...lista, conFecha(response.data)]);
+        this.productosService.cargar(); // el stock cambió
+        exito();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.notificacion.mostrar(mensajeDeError(error, 'No se pudo registrar tu pedido.'), 'error');
+        this.productosService.cargar(); // por si el error fue de stock, se muestra el stock real
+      }
+    });
   }
 
-  actualizarEstado(id: string, estado: EstadoPedido): void {
-    this._pedidos.update(lista => lista.map(p => (p._id === id ? { ...p, estado } : p)));
+  // PUT /api/pedidos/:id
+  actualizarEstado(id: string, estado: EstadoPedido, exito: () => void): void {
+    this.http.put<RespuestaApi<Pedido>>(`${this.apiUrl}/${id}`, { estado }).subscribe({
+      next: () => {
+        this._pedidos.update(lista => lista.map(p => (p._id === id ? { ...p, estado } : p)));
+        exito();
+      },
+      error: (error: HttpErrorResponse) => this.notificacion.mostrar(mensajeDeError(error), 'error')
+    });
   }
 }

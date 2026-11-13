@@ -54,18 +54,19 @@ export class RegistroPage {
     this.correoRepetido = false;
     if (this.form.invalid) return;
 
-    if (this.authService.existeCorreo(this.form.value.correo)) {
-      this.correoRepetido = true;
-      return;
-    }
-
-    this.authService.registrar({
-      nombre: this.form.value.nombre,
-      apellidos: this.form.value.apellidos,
-      correo: this.form.value.correo,
-      contrasena: this.form.value.contrasena,
-    });
-    this.notificacion.mostrar('¡Tu cuenta se creó! Ya puedes comprar en TecnoStore.');
-    this.router.navigate(['/catalogo']);
+    this.authService.registrar(
+      {
+        nombre: this.form.value.nombre,
+        apellidos: this.form.value.apellidos,
+        correo: this.form.value.correo,
+        contrasena: this.form.value.contrasena,
+      },
+      () => {
+        this.notificacion.mostrar('¡Tu cuenta se creó! Ya puedes comprar en TecnoStore.');
+        this.router.navigate(['/catalogo']);
+      },
+      // La API responde 409 si el correo ya está registrado
+      () => (this.correoRepetido = true)
+    );
   }
 }

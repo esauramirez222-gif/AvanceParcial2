@@ -173,6 +173,11 @@
     textoConfirmar="Eliminar"
     (confirmar)="confirmarEliminar()"
     (cancelar)="resenaPorEliminar = null" />
+} @else if (cargando) {
+  <div class="container my-5 text-center text-secondary">
+    <div class="spinner-border" role="status"></div>
+    <p class="mt-3">Cargando producto...</p>
+  </div>
 } @else {
   <div class="container my-5">
     <div class="ts-empty">

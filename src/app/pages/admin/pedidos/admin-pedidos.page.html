@@ -33,7 +33,7 @@
         <tbody>
           @for (pedido of pedidos; track pedido._id) {
             <tr>
-              <td class="fw-semibold">#{{ pedido._id }}</td>
+              <td class="fw-semibold">#{{ folio(pedido._id) }}</td>
               <td>{{ cliente(pedido.usuario) }}</td>
               <td class="text-nowrap">{{ pedido.fecha | date: 'd MMM y, HH:mm' }}</td>
               <td class="text-center">{{ piezas(pedido) }}</td>

@@ -40,7 +40,7 @@
               </div>
             }
 
-            <button type="submit" class="btn btn-ts w-100 py-2">Entrar</button>
+            <button type="submit" class="btn btn-ts w-100 py-2" [disabled]="enviando">{{ enviando ? 'Entrando...' : 'Entrar' }}</button>
           </form>
 
           <!-- Si no tiene cuenta, se le manda al registro -->

@@ -63,7 +63,13 @@ export class AdminPedidosPage {
 
   cambiarEstado(pedido: Pedido, evento: Event): void {
     const estado = (evento.target as HTMLSelectElement).value as EstadoPedido;
-    this.pedidosService.actualizarEstado(pedido._id, estado);
-    this.notificacion.mostrar(`El pedido #${pedido._id} ahora está "${estado}".`);
+    this.pedidosService.actualizarEstado(pedido._id, estado, () => {
+      this.notificacion.mostrar(`El pedido #${this.folio(pedido._id)} ahora está "${estado}".`);
+    });
+  }
+
+  // El _id de MongoDB es muy largo; se muestran sus últimos 6 caracteres como folio
+  folio(id: string): string {
+    return id.slice(-6).toUpperCase();
   }
 }

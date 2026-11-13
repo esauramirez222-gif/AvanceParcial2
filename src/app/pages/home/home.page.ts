@@ -21,13 +21,13 @@ import { CountUpDirective } from '../../directives/count-up.directive';
 export class HomePage {
   public envioGratisDesde = ENVIO_GRATIS_DESDE;
 
-  // Íconos para mostrar cada categoría en la página de inicio
+  // Íconos para mostrar cada categoría en la página de inicio (por nombre, porque el _id lo asigna MongoDB)
   private iconos: Record<string, string> = {
-    'cat-audio': 'bi-headphones',
-    'cat-cables': 'bi-usb-c',
-    'cat-cargadores': 'bi-lightning-charge',
-    'cat-computo': 'bi-keyboard',
-    'cat-accesorios': 'bi-phone',
+    'audio': 'bi-headphones',
+    'cables': 'bi-usb-c',
+    'cargadores': 'bi-lightning-charge',
+    'cómputo': 'bi-keyboard',
+    'accesorios': 'bi-phone',
   };
 
   constructor(
@@ -74,7 +74,8 @@ export class HomePage {
   }
 
   iconoDe(categoriaId: string): string {
-    return this.iconos[categoriaId] ?? 'bi-tag';
+    const nombre = this.categoriasService.nombreDe(categoriaId).toLowerCase();
+    return this.iconos[nombre] ?? 'bi-tag';
   }
 
   nombreCategoria(id: string): string {
