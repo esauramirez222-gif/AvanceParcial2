@@ -157,7 +157,7 @@ export class ProductoDetallePage {
     if (this.editandoResena && this.miResena) {
       this.resenasService.editar(this.miResena._id, this.calificacion, this.comentario, alTerminar('Tu reseña se actualizó.'));
     } else {
-      this.resenasService.agregar(this.productoId, this.usuarioId, this.calificacion, this.comentario, alTerminar('¡Gracias! Tu reseña se publicó.'));
+      this.resenasService.agregar(this.productoId, this.calificacion, this.comentario, alTerminar('¡Gracias! Tu reseña se publicó.'));
     }
   }
 

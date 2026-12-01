@@ -1,4 +1,5 @@
-import { type Request, type Response } from 'express';
+import { type Response } from 'express';
+import { type CustomRequest } from '../middlewares/validate-jwt.middleware.ts';
 import mongoose from 'mongoose';
 import { ResenaModel } from '../models/resena.model.ts';
 import { PedidoModel } from '../models/pedido.model.ts';
@@ -22,7 +23,7 @@ const calificacionValida = (calificacion: unknown) => {
 
 // GET /api/resenas
 // Query params opcionales: ?producto=<_id>  y  ?usuario=<_id>
-export const getResenas = async (req: Request, res: Response) => {
+export const getResenas = async (req: CustomRequest, res: Response) => {
 
     const { producto, usuario } = req.query;
 
@@ -46,7 +47,7 @@ export const getResenas = async (req: Request, res: Response) => {
 };
 
 // GET /api/resenas/:id
-export const getResenaById = async (req: Request, res: Response) => {
+export const getResenaById = async (req: CustomRequest, res: Response) => {
 
     const { id } = req.params;
 
@@ -70,14 +71,15 @@ export const getResenaById = async (req: Request, res: Response) => {
     }
 };
 
-// POST /api/resenas
-// Request body: { "producto": "<_id>", "usuario": "<_id>", "calificacion": 1-5, "comentario" }
-// Solo se puede reseñar un producto que se compró, y una sola vez
-export const createResena = async (req: Request, res: Response) => {
+// POST /api/resenas   (requiere token de cliente)
+// Request body: { "producto": "<_id>", "calificacion": 1-5, "comentario" }
+// El autor se toma del token. Solo se puede reseñar un producto que se compró, y una sola vez
+export const createResena = async (req: CustomRequest, res: Response) => {
 
-    const { producto, usuario, calificacion, comentario } = req.body ?? {};
+    const usuario = req.uid;
+    const { producto, calificacion, comentario } = req.body ?? {};
 
-    if (!mongoose.isValidObjectId(producto) || !mongoose.isValidObjectId(usuario)
+    if (!mongoose.isValidObjectId(producto)
         || !calificacionValida(calificacion) || !comentario || String(comentario).trim() === '') {
         return res.status(400).json({
             ok: false,
@@ -126,9 +128,9 @@ export const createResena = async (req: Request, res: Response) => {
     }
 };
 
-// PUT /api/resenas/:id
+// PUT /api/resenas/:id   (requiere token: solo el autor puede editar su reseña)
 // Request body: { "calificacion": 1-5, "comentario" }
-export const updateResena = async (req: Request, res: Response) => {
+export const updateResena = async (req: CustomRequest, res: Response) => {
 
     const { id } = req.params;
 
@@ -142,6 +144,22 @@ export const updateResena = async (req: Request, res: Response) => {
     }
 
     try {
+        const resena = await ResenaModel.findById(id);
+
+        if (!resena) {
+            return res.status(404).json({
+                ok: false,
+                msg: 'Reseña no encontrada'
+            });
+        }
+
+        if (String(resena.usuario) != req.uid) {
+            return res.status(403).json({
+                ok: false,
+                msg: 'Solo puedes editar tus propias reseñas'
+            });
+        }
+
         const resenaActualizada = await ResenaModel.findByIdAndUpdate(id, {
             calificacion: Number(calificacion),
             comentario: String(comentario).trim(),
@@ -169,12 +187,21 @@ export const updateResena = async (req: Request, res: Response) => {
     }
 };
 
-// DELETE /api/resenas/:id   (el autor la borra o el administrador la modera)
-export const deleteResena = async (req: Request, res: Response) => {
+// DELETE /api/resenas/:id   (requiere token: el autor la borra o el administrador la modera)
+export const deleteResena = async (req: CustomRequest, res: Response) => {
 
     const { id } = req.params;
 
     try {
+        const resena = await ResenaModel.findById(id);
+
+        if (resena && req.role != 'administrador' && String(resena.usuario) != req.uid) {
+            return res.status(403).json({
+                ok: false,
+                msg: 'Solo puedes eliminar tus propias reseñas'
+            });
+        }
+
         const resultado = await ResenaModel.deleteOne({ _id: id });
 
         if (resultado.deletedCount > 0) {

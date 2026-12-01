@@ -1,6 +1,7 @@
 // Carga los datos iniciales de TecnoStore (los mismos que tenía el front en el avance 1).
 // Uso: npm run seed   -> BORRA las 5 colecciones y las vuelve a llenar.
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 import { dbConnection } from './config.ts';
 import { UsuarioModel } from '../models/usuario.model.ts';
 import { CategoriaModel } from '../models/categoria.model.ts';
@@ -102,8 +103,11 @@ const seed = async () => {
     }
 
     const idUsuario = new Map<string, mongoose.Types.ObjectId>();
-    for (const { clave, ...datos } of usuarios) {
-        idUsuario.set(clave, (await UsuarioModel.create(datos))._id);
+    for (const { clave, contrasena, ...datos } of usuarios) {
+        // Las contraseñas también se guardan con hash, igual que en el registro
+        const salt = await bcrypt.genSalt(10);
+        const usuario = await UsuarioModel.create({ ...datos, contrasena: await bcrypt.hash(contrasena, salt) });
+        idUsuario.set(clave, usuario._id);
     }
 
     for (const p of pedidos) {

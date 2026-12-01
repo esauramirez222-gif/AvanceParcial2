@@ -25,13 +25,7 @@ export class CarritoPage {
     private authService: AuthService,
     private notificacion: NotificacionService,
     private router: Router,
-  ) {
-    // Solo el cliente autenticado tiene carrito
-    if (!this.authService.esCliente) {
-      this.authService.rutaPendiente = '/carrito';
-      this.router.navigate([this.authService.esAdmin ? '/admin' : '/login']);
-    }
-  }
+  ) {}
 
   public get detalle(): DetalleCarrito[] { return this.carritoService.detalle; }
   public get subtotal(): number { return this.carritoService.subtotal; }
@@ -58,7 +52,7 @@ export class CarritoPage {
 
     // El pago se simula: se registra el pedido con estado "pendiente"
     this.confirmandoCompra = false;
-    this.pedidosService.crearPedido(usuario._id, this.detalle, () => {
+    this.pedidosService.crearPedido(this.detalle, () => {
       this.carritoService.vaciar();
       this.notificacion.mostrar('¡Compra realizada! Tu pedido quedó registrado como pendiente.');
       this.router.navigate(['/mis-pedidos']);

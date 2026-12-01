@@ -12,6 +12,8 @@ import { AdminCategoriasPage } from './pages/admin/categorias/admin-categorias.p
 import { AdminPedidosPage } from './pages/admin/pedidos/admin-pedidos.page';
 import { AdminResenasPage } from './pages/admin/resenas/admin-resenas.page';
 import { NotFoundPage } from './pages/not-found/not-found.page';
+import { clienteGuardGuard } from './guards/cliente-guard-guard';
+import { adminGuardGuard } from './guards/admin-guard-guard';
 
 export const routes: Routes = [
   // Públicas (los tres tipos de usuario)
@@ -21,17 +23,17 @@ export const routes: Routes = [
   { path: 'login', component: LoginPage, title: 'TecnoStore | Iniciar sesión' },
   { path: 'registro', component: RegistroPage, title: 'TecnoStore | Crear cuenta' },
 
-  // Cliente autenticado
-  { path: 'carrito', component: CarritoPage, title: 'TecnoStore | Carrito' },
-  { path: 'mis-pedidos', component: MisPedidosPage, title: 'TecnoStore | Mis pedidos' },
-  { path: 'mi-cuenta', component: MiCuentaPage, title: 'TecnoStore | Mi cuenta' },
+  // Cliente autenticado. canActivate: el guard solo deja entrar si hay sesión de cliente; si no, manda a /login
+  { path: 'carrito', component: CarritoPage, canActivate: [clienteGuardGuard], title: 'TecnoStore | Carrito' },
+  { path: 'mis-pedidos', component: MisPedidosPage, canActivate: [clienteGuardGuard], title: 'TecnoStore | Mis pedidos' },
+  { path: 'mi-cuenta', component: MiCuentaPage, canActivate: [clienteGuardGuard], title: 'TecnoStore | Mi cuenta' },
 
-  // Administrador
+  // Administrador. canActivate: el guard solo deja entrar si hay sesión de administrador
   { path: 'admin', redirectTo: 'admin/productos', pathMatch: 'full' },
-  { path: 'admin/productos', component: AdminProductosPage, title: 'Admin | Productos' },
-  { path: 'admin/categorias', component: AdminCategoriasPage, title: 'Admin | Categorías' },
-  { path: 'admin/pedidos', component: AdminPedidosPage, title: 'Admin | Pedidos' },
-  { path: 'admin/resenas', component: AdminResenasPage, title: 'Admin | Reseñas' },
+  { path: 'admin/productos', component: AdminProductosPage, canActivate: [adminGuardGuard], title: 'Admin | Productos' },
+  { path: 'admin/categorias', component: AdminCategoriasPage, canActivate: [adminGuardGuard], title: 'Admin | Categorías' },
+  { path: 'admin/pedidos', component: AdminPedidosPage, canActivate: [adminGuardGuard], title: 'Admin | Pedidos' },
+  { path: 'admin/resenas', component: AdminResenasPage, canActivate: [adminGuardGuard], title: 'Admin | Reseñas' },
 
   // Rutas no definidas
   { path: 'not-found', component: NotFoundPage, title: 'TecnoStore | Página no encontrada' },

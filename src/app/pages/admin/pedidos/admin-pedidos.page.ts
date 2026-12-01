@@ -25,11 +25,7 @@ export class AdminPedidosPage {
     private authService: AuthService,
     private notificacion: NotificacionService,
     private router: Router,
-  ) {
-    if (!this.authService.esAdmin) {
-      this.router.navigate(['/login']);
-    }
-  }
+  ) {}
 
   public get estados(): EstadoPedido[] {
     return this.pedidosService.estados;

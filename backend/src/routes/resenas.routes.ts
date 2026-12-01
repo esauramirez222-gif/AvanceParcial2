@@ -1,14 +1,16 @@
 import { Router } from 'express';
 import { getResenas, getResenaById, createResena, updateResena, deleteResena } from '../controllers/resenas.controller.ts';
-import { validarId } from '../middlewares/validar-id.ts';
+import { validateJWT } from '../middlewares/validate-jwt.middleware.ts';
+import { validateClientRole } from '../middlewares/validate-client-role.middleware.ts';
+import { validateId } from '../middlewares/validate-id.middleware.ts';
 
 const router = Router();
 
 // Todas estas rutas se concatenan a /api/resenas (definido en apiPaths de la clase Server)
-router.get('/', getResenas);                        // GET    /api/resenas     (query params: ?producto= &usuario=)
-router.get('/:id', validarId, getResenaById);      // GET    /api/resenas/:id
-router.post('/', createResena);                    // POST   /api/resenas
-router.put('/:id', validarId, updateResena);       // PUT    /api/resenas/:id
-router.delete('/:id', validarId, deleteResena);    // DELETE /api/resenas/:id
+router.get('/', getResenas);                                              // GET    /api/resenas      (query params: ?producto= &usuario=)
+router.get('/:id', [validateId], getResenaById);                          // GET    /api/resenas/:id
+router.post('/', [validateJWT, validateClientRole], createResena);        // POST   /api/resenas      (solo cliente que compró)
+router.put('/:id', [validateJWT, validateId], updateResena);              // PUT    /api/resenas/:id  (solo el autor)
+router.delete('/:id', [validateJWT, validateId], deleteResena);           // DELETE /api/resenas/:id  (el autor o el admin)
 
 export default router;

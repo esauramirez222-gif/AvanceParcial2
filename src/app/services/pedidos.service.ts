@@ -1,4 +1,4 @@
-import { Injectable, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DetalleCarrito } from '../interfaces/carrito.interface';
 import { EstadoPedido, Pedido } from '../interfaces/pedido.interface';
@@ -23,23 +23,25 @@ export class PedidosService {
 
   private _pedidos = signal<Pedido[]>([]);
 
+  // Quién tiene la sesión ("_id|rol"). computed() solo cambia si cambia la persona, no si solo
+  // se actualizan sus datos (por ejemplo al renovar el token o al editar su cuenta)
+  private sesion = computed(() => {
+    const usuario = this.authService.usuario();
+    return usuario ? `${usuario._id}|${usuario.rol}` : null;
+  });
+
   constructor() {
-    // effect() se vuelve a ejecutar cada vez que cambia el usuario de la sesión:
-    // el administrador ve todos los pedidos, el cliente solo los suyos y sin sesión no hay pedidos.
+    // effect() se vuelve a ejecutar cada vez que cambia la sesión: al iniciar sesión se piden los pedidos
+    // (la API decide cuáles según el token: el admin recibe todos y el cliente solo los suyos)
     effect(() => {
-      const usuario = this.authService.usuario();
-      if (!usuario) {
-        this._pedidos.set([]);
-      } else {
-        this.cargar(usuario.rol === 'administrador' ? undefined : usuario._id);
-      }
+      if (this.sesion()) this.cargar();
+      else this._pedidos.set([]);
     });
   }
 
-  // GET /api/pedidos  o  GET /api/pedidos?usuario=<_id>
-  private cargar(usuarioId?: string): void {
-    const url = usuarioId ? `${this.apiUrl}?usuario=${usuarioId}` : this.apiUrl;
-    this.http.get<Pedido[]>(url).subscribe({
+  // GET /api/pedidos (con el token que agrega el interceptor)
+  private cargar(): void {
+    this.http.get<Pedido[]>(this.apiUrl).subscribe({
       next: (response) => {
         this._pedidos.set(response.map(conFecha));
         this.authService.registrarNombres(response);
@@ -65,9 +67,9 @@ export class PedidosService {
 
   // POST /api/pedidos. El pago se simula: la API registra el pedido con estado "pendiente",
   // calcula los totales con los precios de la base de datos y descuenta el stock.
-  crearPedido(usuarioId: string, detalle: DetalleCarrito[], exito: () => void): void {
+  // El cliente no se manda: la API lo saca del token.
+  crearPedido(detalle: DetalleCarrito[], exito: () => void): void {
     const body = {
-      usuario: usuarioId,
       productos: detalle.map(d => ({ producto: d.producto._id, cantidad: d.cantidad })),
     };
 

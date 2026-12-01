@@ -21,12 +21,7 @@ export class MisPedidosPage {
     private productosService: ProductosService,
     private resenasService: ResenasService,
     private router: Router,
-  ) {
-    if (!this.authService.esCliente) {
-      this.authService.rutaPendiente = '/mis-pedidos';
-      this.router.navigate([this.authService.esAdmin ? '/admin' : '/login']);
-    }
-  }
+  ) {}
 
   private get usuarioId(): string {
     return this.authService.usuarioActual?._id ?? '';

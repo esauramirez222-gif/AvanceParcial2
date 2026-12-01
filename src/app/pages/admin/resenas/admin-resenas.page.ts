@@ -27,11 +27,7 @@ export class AdminResenasPage {
     private authService: AuthService,
     private notificacion: NotificacionService,
     private router: Router,
-  ) {
-    if (!this.authService.esAdmin) {
-      this.router.navigate(['/login']);
-    }
-  }
+  ) {}
 
   public get resenas(): Resena[] {
     const todas = this.resenasService.resenas;

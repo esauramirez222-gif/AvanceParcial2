@@ -1,15 +1,16 @@
 import { Router } from 'express';
-import { getUsuarios, getUsuarioById, createUsuario, updateUsuario, deleteUsuario, login } from '../controllers/usuarios.controller.ts';
-import { validarId } from '../middlewares/validar-id.ts';
+import { getUsuarios, getUsuarioById, updateUsuario, deleteUsuario } from '../controllers/usuarios.controller.ts';
+import { validateJWT } from '../middlewares/validate-jwt.middleware.ts';
+import { validateAdminRole } from '../middlewares/validate-admin-role.middleware.ts';
+import { validateId } from '../middlewares/validate-id.middleware.ts';
 
 const router = Router();
 
 // Todas estas rutas se concatenan a /api/usuarios (definido en apiPaths de la clase Server)
-router.get('/', getUsuarios);                      // GET    /api/usuarios          (query param: ?rol=)
-router.get('/:id', validarId, getUsuarioById);     // GET    /api/usuarios/:id
-router.post('/', createUsuario);                   // POST   /api/usuarios          (registro)
-router.post('/login', login);                      // POST   /api/usuarios/login    (inicio de sesión)
-router.put('/:id', validarId, updateUsuario);      // PUT    /api/usuarios/:id      (configuración de cuenta)
-router.delete('/:id', validarId, deleteUsuario);   // DELETE /api/usuarios/:id
+// El registro y el login están en /api/auth
+router.get('/', [validateJWT, validateAdminRole], getUsuarios);                      // GET    /api/usuarios      (solo admin; query param: ?rol=)
+router.get('/:id', [validateJWT, validateId], getUsuarioById);                       // GET    /api/usuarios/:id  (admin o el propio usuario)
+router.put('/:id', [validateJWT, validateId], updateUsuario);                        // PUT    /api/usuarios/:id  (admin o el propio usuario)
+router.delete('/:id', [validateJWT, validateAdminRole, validateId], deleteUsuario);  // DELETE /api/usuarios/:id  (solo admin)
 
 export default router;

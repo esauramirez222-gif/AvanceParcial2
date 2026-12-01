@@ -3,6 +3,7 @@ import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, Validatio
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { NotificacionService } from '../../services/notificacion.service';
+import { mensajeDeError } from '../../utils/api';
 
 // Validador del formulario completo: la confirmación debe ser igual a la contraseña
 export function contrasenasIguales(grupo: AbstractControl): ValidationErrors | null {
@@ -54,19 +55,24 @@ export class RegistroPage {
     this.correoRepetido = false;
     if (this.form.invalid) return;
 
-    this.authService.registrar(
-      {
-        nombre: this.form.value.nombre,
-        apellidos: this.form.value.apellidos,
-        correo: this.form.value.correo,
-        contrasena: this.form.value.contrasena,
-      },
-      () => {
+    const datos = {
+      nombre: this.form.value.nombre,
+      apellidos: this.form.value.apellidos,
+      correo: this.form.value.correo,
+      contrasena: this.form.value.contrasena,
+    };
+
+    // registrar() crea la cuenta y después inicia sesión con los mismos datos
+    this.authService.registrar(datos).subscribe({
+      next: () => {
         this.notificacion.mostrar('¡Tu cuenta se creó! Ya puedes comprar en TecnoStore.');
-        this.router.navigate(['/catalogo']);
+        this.router.navigateByUrl('/catalogo');
       },
-      // La API responde 409 si el correo ya está registrado
-      () => (this.correoRepetido = true)
-    );
+      // 409 = el correo ya está registrado; cualquier otro error se avisa con el mensaje del servidor
+      error: err => {
+        if (err.status == 409) this.correoRepetido = true;
+        else this.notificacion.mostrar(mensajeDeError(err, 'No se pudo crear la cuenta.'), 'error');
+      }
+    });
   }
 }

@@ -51,9 +51,9 @@ export class ResenasService {
     return this._resenas().find(r => r.producto === productoId && r.usuario === usuarioId);
   }
 
-  // POST /api/resenas (la API revisa que el cliente haya comprado el producto)
-  agregar(productoId: string, usuarioId: string, calificacion: number, comentario: string, exito: () => void): void {
-    const body = { producto: productoId, usuario: usuarioId, calificacion, comentario: comentario.trim() };
+  // POST /api/resenas (la API saca al autor del token y revisa que haya comprado el producto)
+  agregar(productoId: string, calificacion: number, comentario: string, exito: () => void): void {
+    const body = { producto: productoId, calificacion, comentario: comentario.trim() };
     this.http.post<RespuestaApi<Resena>>(this.apiUrl, body).subscribe({
       next: (response) => {
         this._resenas.update(lista => [...lista, conFecha(response.data)]);

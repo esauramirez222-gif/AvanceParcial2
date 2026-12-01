@@ -1,5 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { switchMap, tap } from 'rxjs';
 import { Usuario } from '../interfaces/usuario.interface';
 import { RespuestaApi } from '../interfaces/respuesta-api.interface';
 import { API_URL, mensajeDeError } from '../utils/api';
@@ -12,27 +14,31 @@ export interface DatosRegistro {
   contrasena: string;
 }
 
-// Llave con la que se guarda la sesión en localStorage (para no perderla al recargar la página)
-const CLAVE_SESION = 'tecnostore-sesion';
-
-function leerSesion(): Usuario | null {
-  try {
-    const guardado = localStorage.getItem(CLAVE_SESION);
-    return guardado ? JSON.parse(guardado) : null;
-  } catch {
-    return null;
-  }
+// Respuesta de POST /api/auth/login
+interface RespuestaLogin {
+  ok: boolean;
+  token: string;
+  usuario: Usuario;
 }
 
-// Maneja el inicio/cierre de sesión, el registro y la cuenta del usuario actual contra la API.
-// Por ahora la API solo valida correo y contraseña; en la entrega 3 regresará un JWT.
+// Los datos del usuario se guardan en localStorage para pintar la pantalla al recargar (nombre, rol, dirección)
+const CLAVE_USUARIO = 'tecnostore-usuario';
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private http = inject(HttpClient);
-  private notificacion = inject(NotificacionService);
-  private apiUrl = `${API_URL}/usuarios`;
 
-  private _usuarioActual = signal<Usuario | null>(leerSesion());
+  private http = inject(HttpClient);
+  private router = inject(Router);
+  private notificacion = inject(NotificacionService);
+  // API propia (carpeta backend/)
+  private apiUrl = `${API_URL}/auth`;
+  private usuariosUrl = `${API_URL}/usuarios`;
+
+  // ¿Hay sesión? (el !! convierte null en false). El header la usa para mostrar u ocultar opciones
+  isLoggedIn = signal<boolean>(!!this.getToken());
+
+  // Usuario de la sesión. Si ya no hay token (la cookie venció), no hay usuario.
+  private _usuarioActual = signal<Usuario | null>(this.getToken() ? this.leerUsuario() : null);
 
   // Signal de solo lectura para que otros servicios reaccionen al iniciar o cerrar sesión
   public usuario = this._usuarioActual.asReadonly();
@@ -64,59 +70,78 @@ export class AuthService {
     return !!d && !!d.calle && !!d.numero && !!d.codigoPostal && !!d.ciudad;
   }
 
-  private guardarSesion(usuario: Usuario | null): void {
-    this._usuarioActual.set(usuario);
+  // Hace el login y, si sale bien, guarda el token y los datos del usuario que regresa la API
+  login(correo: string, contrasena: string) {
+    return this.http
+      .post<RespuestaLogin>(`${this.apiUrl}/login`, { correo, contrasena })
+      .pipe(
+        tap(res => {
+          this.saveToken(res.token);
+          this.guardarUsuario(res.usuario);
+        })
+      );
+  }
+
+  // Crea la cuenta (siempre como cliente) y, si sale bien, inicia sesión con los mismos datos
+  registrar(datos: DatosRegistro) {
+    return this.http
+      .post<{ ok: boolean; msg: string }>(`${this.apiUrl}/register`, datos)
+      .pipe(
+        switchMap(() => this.login(datos.correo, datos.contrasena))
+      );
+  }
+
+  // Guarda el token en una cookie que dura 4 horas (14400 segundos), lo mismo que el token
+  saveToken(token: string) {
+    document.cookie = `token=${token}; path=/; max-age=14400`;
+    this.isLoggedIn.set(true);
+  }
+
+  // Borra la cookie del token y los datos del usuario, y manda al login
+  logout() {
+    document.cookie = `token=; path=/; max-age=0`;
+    this.isLoggedIn.set(false);
+    this.guardarUsuario(null);
+    this.rutaPendiente = null;
+    this.router.navigateByUrl('/login');
+  }
+
+  // Lee el token de la cookie (o null si no hay sesión)
+  getToken() {
+    const cookie = document.cookie
+      .split('; ')
+      .find(row => row.startsWith('token='));
+
+    return cookie ? cookie.slice('token='.length) : null;
+  }
+
+  private leerUsuario(): Usuario | null {
     try {
-      if (usuario) localStorage.setItem(CLAVE_SESION, JSON.stringify(usuario));
-      else localStorage.removeItem(CLAVE_SESION);
+      const guardado = localStorage.getItem(CLAVE_USUARIO);
+      return guardado ? JSON.parse(guardado) : null;
     } catch {
-      // Si el navegador no deja usar localStorage, la sesión solo dura mientras no se recargue
+      return null;
     }
   }
 
-  // POST /api/usuarios/login -> alTerminar(true) si las credenciales son correctas
-  iniciarSesion(correo: string, contrasena: string, alTerminar: (exito: boolean) => void): void {
-    this.http.post<RespuestaApi<Usuario>>(`${this.apiUrl}/login`, { correo, contrasena }).subscribe({
-      next: (response) => {
-        this.guardarSesion(response.data);
-        alTerminar(true);
-      },
-      error: (error: HttpErrorResponse) => {
-        // 401 = correo o contraseña incorrectos (la página lo muestra); cualquier otro error se avisa
-        if (error.status !== 401) this.notificacion.mostrar(mensajeDeError(error), 'error');
-        alTerminar(false);
-      }
-    });
+  private guardarUsuario(usuario: Usuario | null): void {
+    this._usuarioActual.set(usuario);
+    try {
+      if (usuario) localStorage.setItem(CLAVE_USUARIO, JSON.stringify(usuario));
+      else localStorage.removeItem(CLAVE_USUARIO);
+    } catch {
+      // Si el navegador no deja usar localStorage, los datos solo duran mientras no se recargue
+    }
   }
 
-  cerrarSesion(): void {
-    this.guardarSesion(null);
-    this.rutaPendiente = null;
-  }
-
-  // POST /api/usuarios. Todo usuario que se registra desde el sitio es cliente (lo decide la API).
-  // Si el correo ya existe la API responde 409 y se llama a correoRepetido().
-  registrar(datos: DatosRegistro, exito: () => void, correoRepetido: () => void): void {
-    this.http.post<RespuestaApi<Usuario>>(this.apiUrl, datos).subscribe({
-      next: (response) => {
-        this.guardarSesion(response.data);
-        exito();
-      },
-      error: (error: HttpErrorResponse) => {
-        if (error.status === 409) correoRepetido();
-        else this.notificacion.mostrar(mensajeDeError(error, 'No se pudo crear la cuenta.'), 'error');
-      }
-    });
-  }
-
-  // PUT /api/usuarios/:id (configuración de cuenta)
+  // PUT /api/usuarios/:id (configuración de cuenta; la API solo deja editar la cuenta propia)
   actualizarCuenta(cambios: Partial<Usuario>, exito: () => void, correoRepetido: () => void): void {
     const actual = this._usuarioActual();
     if (!actual) return;
 
-    this.http.put<RespuestaApi<Usuario>>(`${this.apiUrl}/${actual._id}`, cambios).subscribe({
+    this.http.put<RespuestaApi<Usuario>>(`${this.usuariosUrl}/${actual._id}`, cambios).subscribe({
       next: (response) => {
-        this.guardarSesion(response.data);
+        this.guardarUsuario(response.data);
         exito();
       },
       error: (error: HttpErrorResponse) => {

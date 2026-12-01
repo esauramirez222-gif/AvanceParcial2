@@ -29,11 +29,7 @@ export class AdminCategoriasPage {
     private authService: AuthService,
     private notificacion: NotificacionService,
     private router: Router,
-  ) {
-    if (!this.authService.esAdmin) {
-      this.router.navigate(['/login']);
-    }
-  }
+  ) {}
 
   public get categorias(): Categoria[] {
     return this.categoriasService.categorias;

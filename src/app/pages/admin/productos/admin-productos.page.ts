@@ -35,10 +35,6 @@ export class AdminProductosPage {
     private notificacion: NotificacionService,
     private router: Router,
   ) {
-    if (!this.authService.esAdmin) {
-      this.authService.rutaPendiente = null;
-      this.router.navigate(['/login']);
-    }
 
     this.form = new FormGroup({
       nombre: new FormControl('', [Validators.required, Validators.minLength(3)]),

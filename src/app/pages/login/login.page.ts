@@ -3,6 +3,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { NotificacionService } from '../../services/notificacion.service';
+import { mensajeDeError } from '../../utils/api';
 
 // Formulario basado en plantilla (Template Form) con ngModel.
 @Component({
@@ -32,23 +33,27 @@ export class LoginPage {
     if (form.invalid || this.enviando) return;
 
     this.enviando = true;
-    // La respuesta de la API llega después (es asíncrona), por eso se pasa una función que se ejecuta al terminar
-    this.authService.iniciarSesion(form.value.correo, form.value.contrasena, (exito) => {
-      this.enviando = false;
-      if (!exito) {
-        this.credencialesInvalidas = true;
-        return;
-      }
 
-      this.notificacion.mostrar(`¡Hola, ${this.authService.usuarioActual?.nombre}!`);
+    // El login del AuthService guarda el token; si sale bien se manda a cada quien a su pantalla
+    this.authService.login(form.value.correo, form.value.contrasena).subscribe({
+      next: () => {
+        this.enviando = false;
+        this.notificacion.mostrar(`¡Hola, ${this.authService.usuarioActual?.nombre}!`);
 
-      // Administrador -> panel; cliente -> donde se había quedado o al catálogo
-      if (this.authService.esAdmin) {
-        this.router.navigate(['/admin']);
-      } else {
-        const destino = this.authService.rutaPendiente ?? '/catalogo';
-        this.authService.rutaPendiente = null;
-        this.router.navigateByUrl(destino);
+        // Administrador -> panel; cliente -> donde se había quedado o al catálogo
+        if (this.authService.esAdmin) {
+          this.router.navigateByUrl('/admin');
+        } else {
+          const destino = this.authService.rutaPendiente ?? '/catalogo';
+          this.authService.rutaPendiente = null;
+          this.router.navigateByUrl(destino);
+        }
+      },
+      // 401 = correo o contraseña incorrectos; cualquier otro error se avisa con el mensaje del servidor
+      error: err => {
+        this.enviando = false;
+        if (err.status == 401) this.credencialesInvalidas = true;
+        else this.notificacion.mostrar(mensajeDeError(err, 'Error al iniciar sesión'), 'error');
       }
     });
   }

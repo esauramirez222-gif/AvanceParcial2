@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 
 // Middleware: revisa que el parámetro de segmento :id tenga formato de _id de MongoDB.
 // Si no lo tiene responde 400 y el controlador ya no se ejecuta; si sí, next() pasa al controlador.
-export const validarId = (req: Request, res: Response, next: NextFunction) => {
+export const validateId = (req: Request, res: Response, next: NextFunction) => {
 
     const id = String(req.params.id);
 

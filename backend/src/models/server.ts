@@ -1,5 +1,6 @@
 import express, { type Application, type Request, type Response } from 'express';
 import cors from 'cors';
+import authRoutes from '../routes/auth.routes.ts';
 import usuariosRoutes from '../routes/usuarios.routes.ts';
 import categoriasRoutes from '../routes/categorias.routes.ts';
 import productosRoutes from '../routes/productos.routes.ts';
@@ -11,6 +12,7 @@ export class Server {
     private app: Application;
     private port: string;
     private apiPaths = {
+        auth: '/api/auth',
         usuarios: '/api/usuarios',
         categorias: '/api/categorias',
         productos: '/api/productos',
@@ -37,6 +39,7 @@ export class Server {
     }
 
     private routes() {
+        this.app.use(this.apiPaths.auth, authRoutes);
         this.app.use(this.apiPaths.usuarios, usuariosRoutes);
         this.app.use(this.apiPaths.categorias, categoriasRoutes);
         this.app.use(this.apiPaths.productos, productosRoutes);

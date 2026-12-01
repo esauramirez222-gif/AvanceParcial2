@@ -43,10 +43,10 @@ export class HeaderComponent {
   }
 
   cerrarSesion(): void {
-    this.authService.cerrarSesion();
+    // logout() borra el token y manda al login
+    this.authService.logout();
     this.carritoService.vaciar();
     this.cerrarMenu();
     this.notificacion.mostrar('Cerraste sesión correctamente.', 'info');
-    this.router.navigate(['/']);
   }
 }

@@ -27,11 +27,10 @@ const usuarioSchema = new mongoose.Schema({
         lowercase: true,
         trim: true
     },
-    // Por ahora se guarda en texto plano; en la entrega 3 se guardará el hash (bcrypt) y se usará JWT
+    // Se guarda el hash de bcrypt, no la contraseña (la longitud mínima de 8 se valida en el controlador)
     contrasena: {
         type: String,
-        required: [true, 'La contraseña es obligatoria'],
-        minlength: 8
+        required: [true, 'La contraseña es obligatoria']
     },
     rol: {
         type: String,
@@ -46,14 +45,12 @@ const usuarioSchema = new mongoose.Schema({
         type: Date,
         default: Date.now
     }
-}, {
-    // Al convertir a JSON (res.json) se quita la contraseña para no mandarla nunca al front
-    toJSON: {
-        transform: (doc, ret) => {
-            const { contrasena, __v, ...usuario } = ret;
-            return usuario;
-        }
-    }
-});
+}, { versionKey: false });
+
+// Cuando el usuario se convierte a JSON (por ejemplo al responder), nunca se manda la contraseña
+usuarioSchema.methods.toJSON = function () {
+    const { contrasena, ...usuario } = this.toObject();
+    return usuario;
+};
 
 export const UsuarioModel = mongoose.model('Usuario', usuarioSchema);

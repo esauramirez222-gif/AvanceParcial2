@@ -1,10 +1,14 @@
-import { type Request, type Response } from 'express';
+import { type Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { UsuarioModel } from '../models/usuario.model.ts';
 import { ResenaModel } from '../models/resena.model.ts';
+import { type CustomRequest } from '../middlewares/validate-jwt.middleware.ts';
 
-// GET /api/usuarios
+// El registro (crear usuario) y el login están en auth.controller.ts (rutas /api/auth)
+
+// GET /api/usuarios   (solo administrador)
 // Query param opcional: /api/usuarios?rol=cliente
-export const getUsuarios = async (req: Request, res: Response) => {
+export const getUsuarios = async (req: CustomRequest, res: Response) => {
 
     const { rol } = req.query;
 
@@ -25,10 +29,18 @@ export const getUsuarios = async (req: Request, res: Response) => {
     }
 };
 
-// GET /api/usuarios/:id
-export const getUsuarioById = async (req: Request, res: Response) => {
+// GET /api/usuarios/:id   (requiere token: el administrador o el propio usuario)
+export const getUsuarioById = async (req: CustomRequest, res: Response) => {
 
     const { id } = req.params;
+
+    // Un cliente solo puede consultar su propia cuenta (su uid viene en el token)
+    if (req.role != 'administrador' && req.uid != id) {
+        return res.status(403).json({
+            ok: false,
+            msg: 'Permisos invalidos'
+        });
+    }
 
     try {
         const usuario = await UsuarioModel.findById(id);
@@ -50,106 +62,19 @@ export const getUsuarioById = async (req: Request, res: Response) => {
     }
 };
 
-// POST /api/usuarios   (registro desde el sitio: siempre se crea como cliente)
-// Request body: { "nombre", "apellidos", "correo", "contrasena" }
-export const createUsuario = async (req: Request, res: Response) => {
-
-    const { nombre, apellidos, correo, contrasena } = req.body ?? {};
-
-    if (!nombre || !apellidos || !correo || !contrasena) {
-        return res.status(400).json({
-            ok: false,
-            msg: 'Datos invalidos'
-        });
-    }
-
-    if (String(contrasena).length < 8) {
-        return res.status(400).json({
-            ok: false,
-            msg: 'La contraseña debe tener 8 caracteres o más'
-        });
-    }
-
-    try {
-        const existe = await UsuarioModel.findOne({ correo: String(correo).trim().toLowerCase() });
-
-        if (existe) {
-            // 409 Conflict: el recurso ya existe
-            return res.status(409).json({
-                ok: false,
-                msg: 'El correo ya está registrado'
-            });
-        }
-
-        const nuevoUsuario = new UsuarioModel({
-            nombre: String(nombre).trim(),
-            apellidos: String(apellidos).trim(),
-            correo,
-            contrasena,
-            rol: 'cliente'
-        });
-
-        await nuevoUsuario.save();
-
-        res.status(201).json({
-            ok: true,
-            msg: 'Usuario creado con exito',
-            data: nuevoUsuario
-        });
-
-    } catch (error) {
-        res.status(500).json({
-            ok: false,
-            msg: 'Error al crear el usuario'
-        });
-    }
-};
-
-// POST /api/usuarios/login
-// Request body: { "correo", "contrasena" }
-// Por ahora solo valida las credenciales y regresa el usuario; en la entrega 3 regresará un JWT
-export const login = async (req: Request, res: Response) => {
-
-    const { correo, contrasena } = req.body ?? {};
-
-    if (!correo || !contrasena) {
-        return res.status(400).json({
-            ok: false,
-            msg: 'Datos invalidos'
-        });
-    }
-
-    try {
-        const usuario = await UsuarioModel.findOne({ correo: String(correo).trim().toLowerCase() });
-
-        if (!usuario || usuario.contrasena !== contrasena) {
-            // 401: credenciales incorrectas (no se dice cuál de los dos falló)
-            return res.status(401).json({
-                ok: false,
-                msg: 'Correo o contraseña incorrectos'
-            });
-        }
-
-        res.status(200).json({
-            ok: true,
-            msg: 'Sesión iniciada',
-            data: usuario
-        });
-
-    } catch (error) {
-        res.status(500).json({
-            ok: false,
-            msg: 'Error al iniciar sesión'
-        });
-    }
-};
-
-// PUT /api/usuarios/:id   (configuración de cuenta)
+// PUT /api/usuarios/:id   (requiere token: configuración de cuenta del propio usuario o el administrador)
 // Request body: { "nombre", "apellidos", "correo", "direccion": {...}, "contrasena"? }
 // La contraseña es opcional: solo se cambia si viene en el body
-export const updateUsuario = async (req: Request, res: Response) => {
+export const updateUsuario = async (req: CustomRequest, res: Response) => {
 
     const { id } = req.params;
+
+    if (req.role != 'administrador' && req.uid != id) {
+        return res.status(403).json({
+            ok: false,
+            msg: 'Permisos invalidos'
+        });
+    }
 
     const { nombre, apellidos, correo, direccion, contrasena } = req.body ?? {};
 
@@ -174,17 +99,23 @@ export const updateUsuario = async (req: Request, res: Response) => {
         if (existe) {
             return res.status(409).json({
                 ok: false,
-                msg: 'El correo ya está registrado'
+                msg: 'El correo ya está en uso'
             });
         }
 
-        const cambios = {
+        const cambios: Record<string, unknown> = {
             nombre: String(nombre).trim(),
             apellidos: String(apellidos).trim(),
-            correo: correoNormalizado,
-            ...(direccion ? { direccion } : {}),
-            ...(contrasena ? { contrasena } : {})
+            correo: correoNormalizado
         };
+
+        if (direccion) cambios.direccion = direccion;
+
+        // Si cambia la contraseña también se guarda cifrada
+        if (contrasena) {
+            const salt = await bcrypt.genSalt(10);
+            cambios.contrasena = await bcrypt.hash(contrasena, salt);
+        }
 
         const usuarioActualizado = await UsuarioModel.findByIdAndUpdate(id, cambios, { returnDocument: 'after' });
 
@@ -209,9 +140,9 @@ export const updateUsuario = async (req: Request, res: Response) => {
     }
 };
 
-// DELETE /api/usuarios/:id
+// DELETE /api/usuarios/:id   (solo administrador)
 // También se eliminan sus reseñas; sus pedidos se conservan como historial de ventas
-export const deleteUsuario = async (req: Request, res: Response) => {
+export const deleteUsuario = async (req: CustomRequest, res: Response) => {
 
     const { id } = req.params;
 

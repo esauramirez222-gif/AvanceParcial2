@@ -1,4 +1,5 @@
-import { type Request, type Response } from 'express';
+import { type Response } from 'express';
+import { type CustomRequest } from '../middlewares/validate-jwt.middleware.ts';
 import mongoose from 'mongoose';
 import { PedidoModel } from '../models/pedido.model.ts';
 import { ProductoModel } from '../models/producto.model.ts';
@@ -22,15 +23,18 @@ const conNombreUsuario = (pedido: any) => {
     };
 };
 
-// GET /api/pedidos
-// Query param opcional: ?usuario=<_id>  (historial de un cliente)
-export const getPedidos = async (req: Request, res: Response) => {
+// GET /api/pedidos   (requiere token)
+// El cliente solo recibe SUS pedidos (se toma su uid del token).
+// El administrador recibe todos, o los de un cliente con el query param ?usuario=<_id>
+export const getPedidos = async (req: CustomRequest, res: Response) => {
 
     const { usuario } = req.query;
 
     let query = {};
 
-    if (typeof usuario === 'string' && mongoose.isValidObjectId(usuario)) {
+    if (req.role != 'administrador') {
+        query = { usuario: req.uid };
+    } else if (typeof usuario === 'string' && mongoose.isValidObjectId(usuario)) {
         query = { usuario };
     }
 
@@ -49,7 +53,7 @@ export const getPedidos = async (req: Request, res: Response) => {
 };
 
 // GET /api/pedidos/:id
-export const getPedidoById = async (req: Request, res: Response) => {
+export const getPedidoById = async (req: CustomRequest, res: Response) => {
 
     const { id } = req.params;
 
@@ -63,7 +67,17 @@ export const getPedidoById = async (req: Request, res: Response) => {
             });
         }
 
-        res.status(200).json(conNombreUsuario(pedido));
+        const datos = conNombreUsuario(pedido);
+
+        // Un cliente no puede ver pedidos de otros clientes
+        if (req.role != 'administrador' && String(datos.usuario) != req.uid) {
+            return res.status(403).json({
+                ok: false,
+                msg: 'No tienes permiso para ver este pedido'
+            });
+        }
+
+        res.status(200).json(datos);
 
     } catch (error) {
         res.status(500).json({
@@ -73,14 +87,16 @@ export const getPedidoById = async (req: Request, res: Response) => {
     }
 };
 
-// POST /api/pedidos   (finalizar compra; el pago se simula)
-// Request body: { "usuario": "<_id>", "productos": [{ "producto": "<_id>", "cantidad": 2 }] }
-// Los precios y subtotales se calculan aquí con los datos de MongoDB (no se confía en el front)
-export const createPedido = async (req: Request, res: Response) => {
+// POST /api/pedidos   (requiere token de cliente; finalizar compra, el pago se simula)
+// Request body: { "productos": [{ "producto": "<_id>", "cantidad": 2 }] }
+// El cliente se toma del token (no del body) y los precios y subtotales se calculan aquí
+// con los datos de MongoDB (no se confía en el front)
+export const createPedido = async (req: CustomRequest, res: Response) => {
 
-    const { usuario, productos } = req.body ?? {};
+    const usuario = req.uid;
+    const { productos } = req.body ?? {};
 
-    if (!usuario || !mongoose.isValidObjectId(usuario) || !Array.isArray(productos) || productos.length === 0) {
+    if (!Array.isArray(productos) || productos.length === 0) {
         return res.status(400).json({
             ok: false,
             msg: 'Datos invalidos'
@@ -161,9 +177,9 @@ export const createPedido = async (req: Request, res: Response) => {
     }
 };
 
-// PUT /api/pedidos/:id   (el administrador actualiza el estado)
+// PUT /api/pedidos/:id   (requiere token de administrador: actualiza el estado)
 // Request body: { "estado": "pendiente" | "enviado" | "entregado" }
-export const updatePedido = async (req: Request, res: Response) => {
+export const updatePedido = async (req: CustomRequest, res: Response) => {
 
     const { id } = req.params;
 
@@ -200,8 +216,8 @@ export const updatePedido = async (req: Request, res: Response) => {
     }
 };
 
-// DELETE /api/pedidos/:id
-export const deletePedido = async (req: Request, res: Response) => {
+// DELETE /api/pedidos/:id   (requiere token de administrador)
+export const deletePedido = async (req: CustomRequest, res: Response) => {
 
     const { id } = req.params;
 

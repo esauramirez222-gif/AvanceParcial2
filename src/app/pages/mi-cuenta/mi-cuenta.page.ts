@@ -57,10 +57,6 @@ export class MiCuentaPage {
       ),
     });
 
-    if (!this.authService.esCliente) {
-      this.authService.rutaPendiente = '/mi-cuenta';
-      this.router.navigate([this.authService.esAdmin ? '/admin' : '/login']);
-    }
   }
 
   public get usuario(): Usuario | null {
